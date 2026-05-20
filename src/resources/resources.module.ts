@@ -9,5 +9,6 @@ import { User } from 'src/users/user.model';
   imports: [TypeOrmModule.forFeature([Resource, User])],
   controllers: [ResourcesController],
   providers: [ResourcesService, UsersService],
+  exports: [ResourcesService],
 })
 export class ResourcesModule {}
