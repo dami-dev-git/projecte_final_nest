@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -12,34 +13,51 @@ import { ResourcesService } from './resources.service';
 import { CreateResourceDto } from './dto/create-resource.dto';
 import { UpdateResourceDto } from './dto/update-resource.dto';
 import { FindResourcesQueryDto } from './dto/find-resources-query.dto';
+import { AssignResourceDto } from './dto/assign-resource.dto';
+import { Resource } from './resource.model';
 
 @Controller('resources')
 export class ResourcesController {
   constructor(private readonly resourcesService: ResourcesService) {}
 
+  @Post()
+  create(@Body() createResourceDto: CreateResourceDto): Promise<Resource> {
+    return this.resourcesService.create(createResourceDto);
+  }
+
   @Get()
-  findAll(@Query() query: FindResourcesQueryDto) {
+  findAll(@Query() query: FindResourcesQueryDto): Promise<Resource[]> {
     return this.resourcesService.findAll(query);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.resourcesService.findOne(+id);
-  }
-
-  @Post()
-  create(@Body() dto: CreateResourceDto) {
-    return this.resourcesService.create(dto);
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<Resource> {
+    return this.resourcesService.findOne(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateResourceDto) {
-    return this.resourcesService.update(+id, dto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateResourceDto: UpdateResourceDto,
+  ): Promise<Resource> {
+    return this.resourcesService.update(id, updateResourceDto);
+  }
+
+  @Patch(':id/assign')
+  assign(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() assignResourceDto: AssignResourceDto,
+  ): Promise<Resource> {
+    return this.resourcesService.assign(id, assignResourceDto);
+  }
+
+  @Patch(':id/release')
+  release(@Param('id', ParseIntPipe) id: number): Promise<Resource> {
+    return this.resourcesService.release(id);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    this.resourcesService.remove(+id);
-    return { message: 'Resource deleted' };
+  remove(@Param('id', ParseIntPipe) id: number): Promise<Resource> {
+    return this.resourcesService.remove(id);
   }
 }

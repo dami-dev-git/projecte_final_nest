@@ -1,11 +1,17 @@
-import { IsEnum, IsOptional } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
+import {
+  RESOURCE_TYPES,
+  RESOURCE_STATUS,
+  type ResourceType,
+  type ResourceStatus,
+} from '../resource.model';
 
 export class FindResourcesQueryDto {
   @IsOptional()
-  @IsEnum(['available', 'assigned'])
-  status?: string;
+  @IsIn(RESOURCE_TYPES)
+  type?: ResourceType;
 
   @IsOptional()
-  @IsEnum(['laptop', 'room', 'software', 'vehicle'])
-  type?: string;
+  @IsIn(RESOURCE_STATUS)
+  status?: ResourceStatus;
 }

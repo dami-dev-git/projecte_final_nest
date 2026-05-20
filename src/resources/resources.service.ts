@@ -1,74 +1,130 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Resource } from './resources.model';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Resource } from './resource.model';
 import { CreateResourceDto } from './dto/create-resource.dto';
 import { UpdateResourceDto } from './dto/update-resource.dto';
 import { FindResourcesQueryDto } from './dto/find-resources-query.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from 'src/users/user.model';
+import { FindOptionsWhere, Repository } from 'typeorm';
+import { AssignResourceDto } from './dto/assign-resource.dto';
 
 @Injectable()
 export class ResourcesService {
-  private resources: Resource[] = [
-    {
-      id: 1,
-      name: 'Portàtil Aula 1',
-      type: 'laptop',
-      status: 'available',
-      location: 'Planta 1',
-      createdAt: new Date().toISOString(),
-    },
-  ];
+  constructor(
+    @InjectRepository(Resource)
+    private readonly resourcesRepository: Repository<Resource>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
+  ) {}
 
-  findAll(filters?: FindResourcesQueryDto): Resource[] {
-    let result = this.resources;
+  findAll(query: FindResourcesQueryDto): Promise<Resource[]> {
+    const { type, status } = query;
+    const where: FindOptionsWhere<Resource> = {};
 
-    if (filters?.status) {
-      result = result.filter((r) => r.status === filters.status);
+    if (type !== undefined) {
+      where.type = type;
     }
 
-    if (filters?.type) {
-      result = result.filter((r) => r.type === filters.type);
+    if (status !== undefined) {
+      where.status = status;
     }
 
-    return result;
+    return this.resourcesRepository.find({ where });
   }
 
-  findOne(id: number): Resource {
-    const resource = this.resources.find((r) => r.id === id);
+  async findOne(id: number): Promise<Resource> {
+    const resource = await this.resourcesRepository.findOneBy({ id });
 
     if (!resource) {
-      throw new NotFoundException('Resource not found');
+      throw new NotFoundException(`404. Resource with id ${id} not found`);
     }
-
     return resource;
   }
 
-  create(dto: CreateResourceDto): Resource {
-    const newResource: Resource = {
-      id: this.resources.length + 1,
+  create(createResourceDto: CreateResourceDto): Promise<Resource> {
+    const newResource = this.resourcesRepository.create({
+      ...createResourceDto,
       status: 'available',
+      assignedToUserId: null,
       createdAt: new Date().toISOString(),
-      ...dto,
-    };
+    });
 
-    this.resources.push(newResource);
-
-    return newResource;
+    return this.resourcesRepository.save(newResource);
   }
 
-  update(id: number, dto: UpdateResourceDto): Resource {
-    const resource = this.findOne(id);
-
-    Object.assign(resource, dto);
-
-    return resource;
+  async update(
+    id: number,
+    updateResourceDto: UpdateResourceDto,
+  ): Promise<Resource> {
+    const currentResource = await this.findOne(id);
+    const {
+      name = currentResource.name,
+      type = currentResource.type,
+      status = currentResource.status,
+      location = currentResource.location,
+      createdAt = currentResource.createdAt,
+    } = updateResourceDto;
+    const updatedResource = this.resourcesRepository.create({
+      id,
+      name,
+      type,
+      status,
+      location,
+      createdAt,
+    });
+    console.log(updatedResource);
+    return this.resourcesRepository.save(updatedResource);
   }
 
-  remove(id: number): void {
-    const index = this.resources.findIndex((r) => r.id === id);
+  async assign(
+    id: number,
+    assignResourceDto: AssignResourceDto,
+  ): Promise<Resource> {
+    const resource = await this.findOne(id);
+    const user = await this.usersRepository.findOneBy({
+      id: assignResourceDto.userId,
+    });
 
-    if (index === -1) {
-      throw new NotFoundException('Resource not found');
+    if (!user) {
+      throw new NotFoundException(
+        `User with id ${assignResourceDto.userId} not found`,
+      );
     }
 
-    this.resources.splice(index, 1);
+    if (resource.status === 'assigned') {
+      throw new BadRequestException(
+        `Resource with id ${id} is already assigned`,
+      );
+    }
+
+    const assignedResource = this.resourcesRepository.create({
+      ...resource,
+      status: 'assigned',
+      assignedToUserId: user.id,
+    });
+
+    return this.resourcesRepository.save(assignedResource);
+  }
+
+  async release(id: number): Promise<Resource> {
+    const resource = await this.findOne(id);
+    const releasedResource = this.resourcesRepository.create({
+      ...resource,
+      status: 'available',
+      assignedToUserId: null,
+    });
+
+    return this.resourcesRepository.save(releasedResource);
+  }
+
+  async remove(id: number): Promise<Resource> {
+    const deletedResource = await this.findOne(id);
+
+    await this.resourcesRepository.remove(deletedResource);
+    return deletedResource;
   }
 }
